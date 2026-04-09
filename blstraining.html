@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BLS Training Record</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Space+Mono:wght@400;700&amp;display=swap" rel="stylesheet">
+  <style>
+  * { box-sizing: border-box; }
+  body { font-family: 'DM Sans', sans-serif; margin: 0; }
+  .mono { font-family: 'Space Mono', monospace; }
+  .fade-in { animation: fadeIn 0.4s ease-out; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+  .score-ring { width:48px; height:48px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px; }
+  .toast-msg { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); padding:12px 24px; border-radius:12px; z-index:999; font-weight:600; animation: toastIn 0.3s ease-out; }
+  @keyframes toastIn { from { opacity:0; transform:translateX(-50%) translateY(12px); } to { opacity:1; transform:translateX(-50%) translateY(0); } }
+  input[type="range"] { -webkit-appearance:none; height:6px; border-radius:3px; outline:none; }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance:none; width:20px; height:20px; border-radius:50%; cursor:pointer; }
+</style>
+  <style>body { box-sizing: border-box; }</style>
+ </head>
+ <body class="h-full">
+  <div id="app" class="h-full w-full overflow-auto" style="background:#0f1117;"><!-- VIEWS -->
+   <div id="view-landing" class="hidden"></div>
+   <div id="view-form" class="hidden"></div>
+   <div id="view-admin-login" class="hidden"></div>
+   <div id="view-dashboard" class="hidden"></div>
+  </div>
+  <script>
+const ADMIN_CODE = "539858";
+let allRecords = [];
+let currentView = "landing";
+let deleteTarget = null;
+
+const defaultConfig = {
+  app_title: "BLS Training Record",
+  organization_name: "Your Organization",
+  background_color: "#0f1117",
+  surface_color: "#1a1d27",
+  text_color: "#e8e9ed",
+  primary_action_color: "#22c55e",
+  secondary_action_color: "#6366f1"
+};
+
+function applyConfig(config) {
+  const bg = config.background_color || defaultConfig.background_color;
+  const sf = config.surface_color || defaultConfig.surface_color;
+  const tx = config.text_color || defaultConfig.text_color;
+  const pa = config.primary_action_color || defaultConfig.primary_action_color;
+  const sa = config.secondary_action_color || defaultConfig.secondary_action_color;
+  const title = config.app_title || defaultConfig.app_title;
+  const org = config.organization_name || defaultConfig.organization_name;
+  const font = config.font_family || 'DM Sans';
+  const fs = config.font_size || 16;
+
+  document.getElementById('app').style.background = bg;
+  document.body.style.fontFamily = `${font}, DM Sans, sans-serif`;
+
+  // Render all views
+  renderLanding(bg, sf, tx, pa, sa, title, org, fs);
+  renderForm(bg, sf, tx, pa, sa, title, fs);
+  renderAdminLogin(bg, sf, tx, pa, sa, fs);
+  renderDashboard(bg, sf, tx, pa, sa, title, org, fs);
+
+  showView(currentView);
+  lucide.createIcons();
+}
+
+function showView(name) {
+  currentView = name;
+  ['landing','form','admin-login','dashboard'].forEach(v => {
+    document.getElementById('view-'+v).classList.toggle('hidden', v !== name);
+  });
+}
+
+// ─── LANDING ───
+function renderLanding(bg, sf, tx, pa, sa, title, org, fs) {
+  const el = document.getElementById('view-landing');
+  el.innerHTML = `
+    <div class="flex flex-col items-center justify-center min-h-full px-4 py-12 fade-in">
+      <div class="w-full max-w-md text-center">
+        <div class="mb-6 flex justify-center">
+          <div style="background:${pa}20; border:2px solid ${pa};" class="w-20 h-20 rounded-2xl flex items-center justify-center">
+            <i data-lucide="heart-pulse" style="color:${pa}; width:40px; height:40px;"></i>
+          </div>
+        </div>
+        <h1 class="mono font-bold mb-2" style="color:${tx}; font-size:${fs*1.8}px;" id="landing-title">${title}</h1>
+        <p style="color:${tx}88; font-size:${fs*0.9}px;" id="landing-org">${org}</p>
+        <div class="mt-10 space-y-4">
+          <button onclick="showView('form')" class="w-full py-4 rounded-xl font-semibold text-white transition hover:opacity-90" style="background:${pa}; font-size:${fs}px;">
+            <span class="flex items-center justify-center gap-2"><i data-lucide="plus-circle" style="width:20px;height:20px;"></i> New Training Record</span>
+          </button>
+          <button onclick="showView('admin-login')" class="w-full py-4 rounded-xl font-semibold transition hover:opacity-90" style="background:${sf}; color:${sa}; border:1px solid ${sa}44; font-size:${fs}px;">
+            <span class="flex items-center justify-center gap-2"><i data-lucide="shield" style="width:20px;height:20px;"></i> Admin Dashboard</span>
+          </button>
+        </div>
+        <p style="color:${tx}44; font-size:${fs*0.7}px;" class="mt-8 mono">Secure • Compliant • Reliable</p>
+      </div>
+    </div>`;
+}
+
+// ─── FORM ───
+function renderForm(bg, sf, tx, pa, sa, title, fs) {
+  const el = document.getElementById('view-form');
+  el.innerHTML = `
+    <div class="min-h-full px-4 py-8 fade-in">
+      <div class="max-w-lg mx-auto">
+        <button onclick="showView('landing')" class="flex items-center gap-1 mb-6 font-medium" style="color:${sa}; font-size:${fs*0.85}px;">
+          <i data-lucide="arrow-left" style="width:16px;height:16px;"></i> Back
+        </button>
+        <h2 class="mono font-bold mb-1" style="color:${tx}; font-size:${fs*1.5}px;">New Record</h2>
+        <p style="color:${tx}66; font-size:${fs*0.85}px;" class="mb-6">Enter trainee assessment details</p>
+        <form id="bls-form" onsubmit="handleSubmit(event)" class="space-y-4">
+          ${formField('trainee_name','Trainee Full Name','text','e.g. Jane Smith',sf,tx,pa,fs)}
+          ${formField('employee_id','Employee ID','text','e.g. EMP-1024',sf,tx,pa,fs)}
+          <div class="grid grid-cols-2 gap-4">
+            ${formField('department','Department','text','e.g. ER',sf,tx,pa,fs)}
+            ${formField('training_date','Training Date','date','',sf,tx,pa,fs)}
+          </div>
+          ${formField('instructor','Instructor Name','text','e.g. Dr. Lee',sf,tx,pa,fs)}
+          <div class="pt-2">
+            <p class="font-semibold mb-3" style="color:${tx}; font-size:${fs*0.95}px;">Assessment Scores</p>
+            ${scoreSlider('cpr_score','CPR Performance',85,sf,tx,pa,fs)}
+            ${scoreSlider('aed_score','AED Usage',80,sf,tx,pa,fs)}
+            ${scoreSlider('choking_score','Choking Response',90,sf,tx,pa,fs)}
+          </div>
+          <div>
+            <label style="color:${tx}aa; font-size:${fs*0.8}px;" class="block mb-1" for="notes">Notes</label>
+            <textarea id="notes" name="notes" rows="3" placeholder="Additional observations..." class="w-full rounded-xl px-4 py-3 outline-none focus:ring-2" style="background:${sf}; color:${tx}; border:1px solid ${tx}22; font-size:${fs*0.9}px; focus:ring-color:${pa};"></textarea>
+          </div>
+          <div id="form-error" class="hidden text-red-400 text-sm"></div>
+          <button type="submit" id="submit-btn" class="w-full py-4 rounded-xl font-bold text-white transition hover:opacity-90 mt-2" style="background:${pa}; font-size:${fs}px;">
+            Save Record
+          </button>
+        </form>
+      </div>
+    </div>`;
+  // Init sliders
+  document.querySelectorAll('.score-slider').forEach(s => {
+    const output = s.parentElement.querySelector('.score-val');
+    s.addEventListener('input', () => { output.textContent = s.value; });
+  });
+}
+
+function formField(name, label, type, placeholder, sf, tx, pa, fs) {
+  return `<div>
+    <label style="color:${tx}aa; font-size:${fs*0.8}px;" class="block mb-1" for="${name}">${label}</label>
+    <input id="${name}" name="${name}" type="${type}" placeholder="${placeholder}" required class="w-full rounded-xl px-4 py-3 outline-none focus:ring-2" style="background:${sf}; color:${tx}; border:1px solid ${tx}22; font-size:${fs*0.9}px;">
+  </div>`;
+}
+
+function scoreSlider(name, label, def, sf, tx, pa, fs) {
+  return `<div class="mb-3">
+    <div class="flex justify-between items-center mb-1">
+      <span style="color:${tx}aa; font-size:${fs*0.8}px;">${label}</span>
+      <span class="score-val mono font-bold" style="color:${pa}; font-size:${fs*0.9}px;">${def}</span>
+    </div>
+    <input type="range" name="${name}" min="0" max="100" value="${def}" class="w-full score-slider" style="background:${sf}; accent-color:${pa};">
+  </div>`;
+}
+
+async function handleSubmit(e) {
+  e.preventDefault();
+  if (allRecords.length >= 999) {
+    showToast("Record limit reached (999). Please delete old records.", true);
+    return;
+  }
+  const btn = document.getElementById('submit-btn');
+  btn.disabled = true; btn.textContent = "Saving...";
+
+  const f = e.target;
+  const cpr = parseInt(f.cpr_score.value);
+  const aed = parseInt(f.aed_score.value);
+  const chk = parseInt(f.choking_score.value);
+  const avg = Math.round((cpr + aed + chk) / 3);
+
+  const record = {
+    trainee_name: f.trainee_name.value.trim(),
+    employee_id: f.employee_id.value.trim(),
+    department: f.department.value.trim(),
+    training_date: f.training_date.value,
+    instructor: f.instructor.value.trim(),
+    cpr_score: cpr,
+    aed_score: aed,
+    choking_score: chk,
+    overall_status: avg >= 70 ? "Certified" : "Needs Retraining",
+    notes: f.notes.value.trim(),
+    created_at: new Date().toISOString()
+  };
+
+  const result = await window.dataSdk.create(record);
+  btn.disabled = false; btn.textContent = "Save Record";
+  if (result.isOk) {
+    showToast("Record saved successfully!");
+    f.reset();
+    showView('landing');
+  } else {
+    showToast("Failed to save. Please try again.", true);
+  }
+}
+
+// ─── ADMIN LOGIN ───
+function renderAdminLogin(bg, sf, tx, pa, sa, fs) {
+  const el = document.getElementById('view-admin-login');
+  el.innerHTML = `
+    <div class="flex flex-col items-center justify-center min-h-full px-4 py-12 fade-in">
+      <div class="w-full max-w-sm">
+        <button onclick="showView('landing')" class="flex items-center gap-1 mb-8 font-medium" style="color:${sa}; font-size:${fs*0.85}px;">
+          <i data-lucide="arrow-left" style="width:16px;height:16px;"></i> Back
+        </button>
+        <div class="flex justify-center mb-6">
+          <div style="background:${sa}20; border:2px solid ${sa};" class="w-16 h-16 rounded-2xl flex items-center justify-center">
+            <i data-lucide="lock" style="color:${sa}; width:28px; height:28px;"></i>
+          </div>
+        </div>
+        <h2 class="mono font-bold text-center mb-1" style="color:${tx}; font-size:${fs*1.4}px;">Admin Access</h2>
+        <p style="color:${tx}66; font-size:${fs*0.85}px;" class="text-center mb-6">Enter access code to continue</p>
+        <form onsubmit="handleAdminLogin(event)">
+          <label for="admin-code" class="sr-only">Access Code</label>
+          <input id="admin-code" type="password" placeholder="Access Code" maxlength="10" required class="w-full rounded-xl px-4 py-4 outline-none focus:ring-2 text-center mono tracking-widest" style="background:${sf}; color:${tx}; border:1px solid ${tx}22; font-size:${fs*1.2}px; letter-spacing:0.3em;">
+          <div id="admin-error" class="hidden text-red-400 text-sm text-center mt-2"></div>
+          <button type="submit" class="w-full py-4 rounded-xl font-bold text-white transition hover:opacity-90 mt-4" style="background:${sa}; font-size:${fs}px;">
+            Unlock Dashboard
+          </button>
+        </form>
+      </div>
+    </div>`;
+}
+
+function handleAdminLogin(e) {
+  e.preventDefault();
+  const code = document.getElementById('admin-code').value;
+  const err = document.getElementById('admin-error');
+  if (code === ADMIN_CODE) {
+    err.classList.add('hidden');
+    showView('dashboard');
+    renderDashboardData();
+  } else {
+    err.classList.remove('hidden');
+    err.textContent = "Invalid access code. Please try again.";
+  }
+}
+
+// ─── DASHBOARD ───
+function renderDashboard(bg, sf, tx, pa, sa, title, org, fs) {
+  const el = document.getElementById('view-dashboard');
+  el.innerHTML = `
+    <div class="min-h-full px-4 py-6 fade-in">
+      <div class="max-w-5xl mx-auto">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+          <div>
+            <h2 class="mono font-bold" style="color:${tx}; font-size:${fs*1.5}px;">Admin Dashboard</h2>
+            <p style="color:${tx}55; font-size:${fs*0.8}px;" id="dash-org">${org}</p>
+          </div>
+          <button onclick="showView('landing'); document.getElementById('admin-code').value='';" class="flex items-center gap-2 px-4 py-2 rounded-lg font-medium" style="background:${sf}; color:${sa}; font-size:${fs*0.85}px;">
+            <i data-lucide="log-out" style="width:16px;height:16px;"></i> Logout
+          </button>
+        </div>
+        <!-- Stats -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6" id="dash-stats"></div>
+        <!-- Search -->
+        <div class="mb-4 flex gap-3 flex-wrap">
+          <div class="flex-1 min-w-[200px] relative">
+            <i data-lucide="search" style="width:16px;height:16px;color:${tx}44;" class="absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="dash-search" type="text" placeholder="Search by name, ID, or department..." oninput="filterDashboard()" class="w-full rounded-xl pl-10 pr-4 py-3 outline-none" style="background:${sf}; color:${tx}; border:1px solid ${tx}22; font-size:${fs*0.85}px;">
+            <label for="dash-search" class="sr-only">Search records</label>
+          </div>
+          <select id="dash-filter" onchange="filterDashboard()" class="rounded-xl px-4 py-3 outline-none" style="background:${sf}; color:${tx}; border:1px solid ${tx}22; font-size:${fs*0.85}px;">
+            <option value="all">All Status</option>
+            <option value="Certified">Certified</option>
+            <option value="Needs Retraining">Needs Retraining</option>
+          </select>
+        </div>
+        <!-- Table -->
+        <div class="rounded-2xl overflow-hidden" style="background:${sf}; border:1px solid ${tx}11;">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left" style="font-size:${fs*0.8}px;">
+              <thead>
+                <tr style="border-bottom:1px solid ${tx}15;">
+                  <th class="px-4 py-3 font-semibold" style="color:${tx}88;">Trainee</th>
+                  <th class="px-4 py-3 font-semibold hidden sm:table-cell" style="color:${tx}88;">ID</th>
+                  <th class="px-4 py-3 font-semibold hidden md:table-cell" style="color:${tx}88;">Dept</th>
+                  <th class="px-4 py-3 font-semibold hidden md:table-cell" style="color:${tx}88;">Date</th>
+                  <th class="px-4 py-3 font-semibold" style="color:${tx}88;">CPR</th>
+                  <th class="px-4 py-3 font-semibold" style="color:${tx}88;">AED</th>
+                  <th class="px-4 py-3 font-semibold" style="color:${tx}88;">Choke</th>
+                  <th class="px-4 py-3 font-semibold" style="color:${tx}88;">Status</th>
+                  <th class="px-4 py-3 font-semibold" style="color:${tx}88;"></th>
+                </tr>
+              </thead>
+              <tbody id="dash-tbody"></tbody>
+            </table>
+          </div>
+          <div id="dash-empty" class="hidden text-center py-12" style="color:${tx}44;">No records found</div>
+        </div>
+        <!-- Delete Confirmation -->
+        <div id="delete-confirm" class="hidden fixed inset-0 flex items-center justify-center z-50" style="background:rgba(0,0,0,0.6);">
+          <div class="rounded-2xl p-6 max-w-sm w-full mx-4" style="background:${sf};">
+            <h3 class="font-bold mb-2" style="color:${tx}; font-size:${fs*1.1}px;">Delete Record?</h3>
+            <p style="color:${tx}88; font-size:${fs*0.85}px;" class="mb-5">This action cannot be undone.</p>
+            <div class="flex gap-3">
+              <button onclick="cancelDelete()" class="flex-1 py-3 rounded-xl font-semibold" style="background:${tx}15; color:${tx};">Cancel</button>
+              <button onclick="confirmDelete()" id="confirm-del-btn" class="flex-1 py-3 rounded-xl font-semibold text-white" style="background:#ef4444;">Delete</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderDashboardData() {
+  const cfg = window.elementSdk?.config || defaultConfig;
+  const tx = cfg.text_color || defaultConfig.text_color;
+  const pa = cfg.primary_action_color || defaultConfig.primary_action_color;
+  const sa = cfg.secondary_action_color || defaultConfig.secondary_action_color;
+  const sf = cfg.surface_color || defaultConfig.surface_color;
+  const fs = cfg.font_size || 16;
+
+  const total = allRecords.length;
+  const certified = allRecords.filter(r => r.overall_status === "Certified").length;
+  const retrain = total - certified;
+  const avgScore = total ? Math.round(allRecords.reduce((s,r) => s + ((r.cpr_score||0)+(r.aed_score||0)+(r.choking_score||0))/3, 0) / total) : 0;
+
+  const stats = document.getElementById('dash-stats');
+  if (stats) {
+    stats.innerHTML = [
+      statCard("Total Records", total, "file-text", pa, sf, tx, fs),
+      statCard("Certified", certified, "check-circle", "#22c55e", sf, tx, fs),
+      statCard("Needs Retraining", retrain, "alert-triangle", "#f59e0b", sf, tx, fs),
+      statCard("Avg Score", avgScore + "%", "bar-chart-3", sa, sf, tx, fs)
+    ].join('');
+    lucide.createIcons();
+  }
+  filterDashboard();
+}
+
+function statCard(label, value, icon, color, sf, tx, fs) {
+  return `<div class="rounded-xl p-4" style="background:${sf}; border:1px solid ${color}22;">
+    <div class="flex items-center gap-2 mb-2"><i data-lucide="${icon}" style="width:16px;height:16px;color:${color};"></i><span style="color:${tx}66; font-size:${fs*0.75}px;">${label}</span></div>
+    <p class="mono font-bold" style="color:${tx}; font-size:${fs*1.6}px;">${value}</p>
+  </div>`;
+}
+
+function filterDashboard() {
+  const cfg = window.elementSdk?.config || defaultConfig;
+  const tx = cfg.text_color || defaultConfig.text_color;
+  const pa = cfg.primary_action_color || defaultConfig.primary_action_color;
+  const fs = cfg.font_size || 16;
+
+  const search = (document.getElementById('dash-search')?.value || '').toLowerCase();
+  const status = document.getElementById('dash-filter')?.value || 'all';
+
+  let filtered = allRecords.filter(r => {
+    const matchSearch = !search || (r.trainee_name||'').toLowerCase().includes(search) || (r.employee_id||'').toLowerCase().includes(search) || (r.department||'').toLowerCase().includes(search);
+    const matchStatus = status === 'all' || r.overall_status === status;
+    return matchSearch && matchStatus;
+  });
+
+  const tbody = document.getElementById('dash-tbody');
+  const empty = document.getElementById('dash-empty');
+  if (!tbody) return;
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = '';
+    empty?.classList.remove('hidden');
+    return;
+  }
+  empty?.classList.add('hidden');
+
+  tbody.innerHTML = filtered.map(r => {
+    const isCert = r.overall_status === "Certified";
+    return `<tr style="border-bottom:1px solid ${tx}08;">
+      <td class="px-4 py-3 font-medium" style="color:${tx};">${esc(r.trainee_name)}</td>
+      <td class="px-4 py-3 mono hidden sm:table-cell" style="color:${tx}88; font-size:${fs*0.75}px;">${esc(r.employee_id)}</td>
+      <td class="px-4 py-3 hidden md:table-cell" style="color:${tx}88;">${esc(r.department)}</td>
+      <td class="px-4 py-3 hidden md:table-cell" style="color:${tx}88;">${r.training_date||'—'}</td>
+      <td class="px-4 py-3 mono font-bold" style="color:${scoreColor(r.cpr_score)};">${r.cpr_score}</td>
+      <td class="px-4 py-3 mono font-bold" style="color:${scoreColor(r.aed_score)};">${r.aed_score}</td>
+      <td class="px-4 py-3 mono font-bold" style="color:${scoreColor(r.choking_score)};">${r.choking_score}</td>
+      <td class="px-4 py-3"><span class="px-2 py-1 rounded-lg text-xs font-bold" style="background:${isCert?'#22c55e22':'#f59e0b22'}; color:${isCert?'#22c55e':'#f59e0b'};">${r.overall_status}</span></td>
+      <td class="px-4 py-3"><button onclick="startDelete('${r.__backendId}')" class="p-1 rounded-lg hover:opacity-70" style="color:#ef4444;"><i data-lucide="trash-2" style="width:16px;height:16px;"></i></button></td>
+    </tr>`;
+  }).join('');
+  lucide.createIcons();
+}
+
+function scoreColor(s) { return s >= 80 ? '#22c55e' : s >= 60 ? '#f59e0b' : '#ef4444'; }
+function esc(s) { const d = document.createElement('div'); d.textContent = s||''; return d.innerHTML; }
+
+function startDelete(id) {
+  deleteTarget = allRecords.find(r => r.__backendId === id);
+  document.getElementById('delete-confirm')?.classList.remove('hidden');
+}
+function cancelDelete() {
+  deleteTarget = null;
+  document.getElementById('delete-confirm')?.classList.add('hidden');
+}
+async function confirmDelete() {
+  if (!deleteTarget) return;
+  const btn = document.getElementById('confirm-del-btn');
+  btn.disabled = true; btn.textContent = "Deleting...";
+  const result = await window.dataSdk.delete(deleteTarget);
+  btn.disabled = false; btn.textContent = "Delete";
+  cancelDelete();
+  if (result.isOk) {
+    showToast("Record deleted.");
+  } else {
+    showToast("Delete failed.", true);
+  }
+}
+
+function showToast(msg, isError) {
+  const old = document.querySelector('.toast-msg');
+  if (old) old.remove();
+  const t = document.createElement('div');
+  t.className = 'toast-msg';
+  t.style.background = isError ? '#ef4444' : '#22c55e';
+  t.style.color = '#fff';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2500);
+}
+
+// ─── SDK INIT ───
+const dataHandler = {
+  onDataChanged(data) {
+    allRecords = data;
+    if (currentView === 'dashboard') renderDashboardData();
+  }
+};
+
+window.elementSdk.init({
+  defaultConfig,
+  onConfigChange: async (config) => { applyConfig(config); },
+  mapToCapabilities: (config) => ({
+    recolorables: [
+      { get: () => config.background_color || defaultConfig.background_color, set: v => { config.background_color = v; window.elementSdk.setConfig({background_color:v}); }},
+      { get: () => config.surface_color || defaultConfig.surface_color, set: v => { config.surface_color = v; window.elementSdk.setConfig({surface_color:v}); }},
+      { get: () => config.text_color || defaultConfig.text_color, set: v => { config.text_color = v; window.elementSdk.setConfig({text_color:v}); }},
+      { get: () => config.primary_action_color || defaultConfig.primary_action_color, set: v => { config.primary_action_color = v; window.elementSdk.setConfig({primary_action_color:v}); }},
+      { get: () => config.secondary_action_color || defaultConfig.secondary_action_color, set: v => { config.secondary_action_color = v; window.elementSdk.setConfig({secondary_action_color:v}); }}
+    ],
+    borderables: [],
+    fontEditable: { get: () => config.font_family || 'DM Sans', set: v => { config.font_family = v; window.elementSdk.setConfig({font_family:v}); }},
+    fontSizeable: { get: () => config.font_size || 16, set: v => { config.font_size = v; window.elementSdk.setConfig({font_size:v}); }}
+  }),
+  mapToEditPanelValues: (config) => new Map([
+    ["app_title", config.app_title || defaultConfig.app_title],
+    ["organization_name", config.organization_name || defaultConfig.organization_name]
+  ])
+});
+
+window.dataSdk.init(dataHandler);
+</script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9e97e8f61271b5a9',t:'MTc3NTcyMDkxMi4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
